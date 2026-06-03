@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego del coche: El Reto del 33</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Animación del fuego del tubo de escape */
+        .fuego-escape {
+            position: absolute;
+            bottom: 6px;
+            right: 100%;
+            width: 35px;
+            height: 14px;
+            background: linear-gradient(to right, transparent, #ff4500, #ffcc00);
+            border-radius: 50% 0 0 50%;
+            filter: blur(1px);
+            animation: parpadeoFuego 0.08s infinite alternate;
+            transform-origin: right center;
+        }
+
+        @keyframes parpadeoFuego {
+            0% { transform: scaleY(0.8) scaleX(0.9); opacity: 0.9; }
+            100% { transform: scaleY(1.2) scaleX(1.1); opacity: 1; }
+        }
+
+        /* Animación del número 33 gigante flotante */
+        .numero-33-flotante {
+            animation: flotarYDesaparecer 0.8s ease-out forwards;
+            font-weight: 900;
+        }
+
+        @keyframes flotarYDesaparecer {
+            0% {
+                transform: translate(-50%, -50%) scale(0.4);
+                opacity: 0;
+            }
+            30% {
+                transform: translate(-50%, -90%) scale(1.4);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -150%) scale(1.1);
+                opacity: 0;
+            }
+        }
+
+        /* Efecto de parpadeo en el marcador al superar un múltiplo de 100 */
+        .marcador-celebracion {
+            animation: flashMarcador 0.3s ease-in-out 3;
+        }
+
+        @keyframes flashMarcador {
+            0%, 100% { transform: scale(1); color: inherit; }
+            50% { transform: scale(1.1); color: #eab308; text-shadow: 0 0 10px rgba(234, 179, 8, 0.6); }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 h-screen w-screen flex flex-col items-center justify-center p-4">
+
+    <div id="game-viewport" class="relative w-full max-w-4xl h-[450px] bg-gradient-to-b from-sky-300 to-sky-100 rounded-2xl overflow-hidden shadow-2xl border-4 border-slate-700 transition-all duration-1000">
+        
+        <div class="absolute top-4 right-4 z-40 bg-white/20 backdrop-blur-sm p-1 rounded-lg border border-white/30">
+            <img 
+                src="https://i.postimg.cc/PqgnWBNk/Captura-de-pantalla-2026-06-03-134324.png" 
+                alt="Logotipo del juego" 
+                class="h-14 w-auto rounded object-contain"
+                onerror="this.style.display='none';" 
+            />
+        </div>
+
+        <div class="absolute top-4 left-6 z-30 pointer-events-none">
+            <span class="block text-xs font-bold text-slate-600/80 uppercase tracking-wider">Puntuación</span>
+            <div id="marcador-puntos" class="text-4xl font-extrabold text-slate-800 transition-colors duration-500">
+                00000
+            </div>
+        </div>
+
+        <div class="absolute bottom-4 left-6 z-30 bg-black/40 text-white text-xs font-bold px-3 py-1.5 rounded-full pointer-events-none backdrop-blur-sm">
+            VELOCIDAD: <span id="indicador-velocidad">1.0x</span>
+        </div>
+
+        <div id="decoracion-cielo" class="absolute inset-x-0 top-0 h-32 pointer-events-none opacity-60">
+            <div class="absolute top-8 left-[15%] w-20 h-6 bg-white rounded-full blur-[1px]"></div>
+            <div class="absolute top-14 left-[60%] w-28 h-8 bg-white rounded-full blur-[1px]"></div>
+        </div>
+
+        <div class="absolute bottom-0 inset-x-0 h-24 bg-zinc-800 border-t-4 border-green-500 z-10">
+            <div class="w-full h-full flex justify-around items-center opacity-30 overflow-hidden pointer-events-none">
+                <div class="w-12 h-1.5 bg-white shrink-0"></div>
+                <div class="w-12 h-1.5 bg-white shrink-0"></div>
+                <div class="w-12 h-1.5 bg-white shrink-0"></div>
+                <div class="w-12 h-1.5 bg-white shrink-0"></div>
+                <div class="w-12 h-1.5 bg-white shrink-0"></div>
+                <div class="w-12 h-1.5 bg-white shrink-0"></div>
+            </div>
+        </div>
+
+        <div id="coche-jugador" class="absolute bottom-[36px] left-12 w-20 h-10 z-20 transition-transform duration-75 origin-bottom">
+            <div id="fuego-escape" class="fuego-escape hidden"></div>
+            
+            <div class="relative w-full h-full">
+                <div class="absolute top-1 left-5 w-10 h-5 bg-red-500 rounded-t-lg transform skew-x-12"></div>
+                <div class="absolute top-2 right-4 w-4 h-3 bg-cyan-200 rounded-tr-sm transform skew-x-12"></div>
+                <div class="absolute -top-2 left-1 w-5 h-2 bg-slate-900 rounded-sm"></div>
+                <div class="absolute -top-1 left-2 w-2 h-3 bg-red-600"></div>
+                <div class="absolute bottom-2 left-0 w-[78px] h-[20px] bg-red-600 rounded-md shadow-md">
+                    <span class="absolute top-1 left-6 bg-white text-black font-black text-[9px] px-1 rounded leading-none">33</span>
+                </div>
+                <div class="absolute bottom-3 right-0 w-1 h-2 bg-yellow-200 rounded-r shadow-[0_0_8px_#fff]"></div>
+                <div class="absolute bottom-0 left-3 w-5 h-5 bg-slate-900 rounded-full border-2 border-slate-600 flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 bg-gray-400 rounded-full"></div>
+                </div>
+                <div class="absolute bottom-0 right-4 w-5 h-5 bg-slate-900 rounded-full border-2 border-slate-600 flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 bg-gray-400 rounded-full"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="contenedor-obstaculos" class="absolute inset-0 z-20 pointer-events-none"></div>
+        <div id="contenedor-efectos" class="absolute inset-0 z-35 pointer-events-none"></div>
+
+        <div id="pantalla-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6 transition-all duration-300">
+            <h1 id="titulo-overlay" class="text-4xl md:text-5xl font-black text-white tracking-tight mb-2">
+                CARRERA <span class="text-yellow-400">33</span>
+            </h1>
+            <p id="desc-overlay" class="text-slate-300 text-sm max-w-sm mb-6">
+                Esquiva los coches enemigos. Salta usando la <span class="bg-slate-800 text-white px-2 py-0.5 rounded font-mono font-bold">Barra Espaciadora</span> o haciendo <span class="bg-slate-800 text-white px-2 py-0.5 rounded font-mono font-bold">Clic / Tap</span> en la pantalla.
+            </p>
+
+            <div id="caja-record" class="hidden bg-white/5 border border-white/10 rounded-xl p-4 mb-6 w-full max-w-xs grid grid-cols-2 gap-2">
+                <div>
+                    <span class="block text-xs text-slate-400 uppercase">Puntos</span>
+                    <span id="puntos-finales" class="text-2xl font-bold text-white">0</span>
+                </div>
+                <div class="border-l border-white/10">
+                    <span class="block text-xs text-slate-400 uppercase">Récord</span>
+                    <span id="record-maximo" class="text-2xl font-bold text-yellow-400">0</span>
+                </div>
+            </div>
+
+            <button id="boton-accion" class="px-8 py-3.5 bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 text-white font-bold text-lg rounded-xl shadow-lg shadow-red-500/20 transform hover:scale-102 active:scale-98 transition-all">
+                EMPEZAR CARRERA
+            </button>
+        </div>
+
+    </div>
+
+    <div class="mt-4 w-full max-w-4xl bg-slate-800/80 border border-slate-700 rounded-xl p-3 text-center text-sm text-slate-400">
+        Cada <span class="text-yellow-400 font-bold">100 puntos</span> aumentará la velocidad y el cielo cambiará progresivamente de <span class="text-sky-400 font-bold">Claro (Día)</span> a <span class="text-indigo-400 font-bold">Oscuro (Noche)</span>.
+    </div>
+
+    <script>
+        // Elementos DOM del Juego
+        const jugador = document.getElementById('coche-jugador');
+        const fuegoEscape = document.getElementById('fuego-escape');
+        const contenedorObstaculos = document.getElementById('contenedor-obstaculos');
+        const contenedorEfectos = document.getElementById('contenedor-efectos');
+        const viewportJuego = document.getElementById('game-viewport');
+        const pantallaOverlay = document.getElementById('pantalla-overlay');
+        const botonAccion = document.getElementById('boton-accion');
+        const marcadorPuntos = document.getElementById('marcador-puntos');
+        const indicadorVelocidad = document.getElementById('indicador-velocidad');
+        
+        // Estado del bucle y físicas
+        let enJuego = false;
+        let puntuacion = 0;
+        let record = 0;
+        let multiplicadorVelocidad = 1.0;
+        const velocidadBase = 5.5;
+        let velocidadActual = velocidadBase;
+
+        let saltando = false;
+        let velocidadY = 0;
+        let posicionY = 0;
+        const gravedad = 0.55;
+        const fuerzaSalto = 12.5;
+
+        // Gestión de enemigos y spawn
+        let temporizadorSpawn = 0;
+        let intervaloSpawnSiguiente = 100;
+        let listaObstaculos = [];
+        let ultimoHitoCien = 0;
+
+        // Estilos de los coches enemigos
+        const diseñosEnemigos = [
+            { color: 'bg-emerald-600', detalle: 'bg-emerald-500' },
+            { color: 'bg-purple-600', detalle: 'bg-purple-500' },
+            { color: 'bg-amber-600', detalle: 'bg-amber-500' },
+            { color: 'bg-blue-700', detalle: 'bg-blue-500' }
+        ];
+
+        let animationId = null;
+
+        // INICIALIZADORES
+        function iniciarControles() {
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    ejecutarAccionEntrada();
+                }
+            });
+            viewportJuego.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                ejecutarAccionEntrada();
+            }, { passive: false });
+            viewportJuego.addEventListener('mousedown', (e) => {
+                if(enJuego) ejecutarAccionEntrada();
+            });
+            botonAccion.addEventListener('click', (e) => {
+                e.stopPropagation();
+                comenzarPartida();
+            });
+        }
+
+        function ejecutarAccionEntrada() {
+            if (!enJuego) {
+                comenzarPartida();
+            } else if (!saltando) {
+                saltando = true;
+                velocidadY = fuerzaSalto;
+                fuegoEscape.classList.remove('hidden'); // Encendemos fuego
+                mostrar33Flotante(); // Mostramos el 33 grande
+            }
+        }
+
+        // GENERAR EFECTO DEL 33 GIGANTE
+        function mostrar33Flotante() {
+            const num33 = document.createElement('div');
+            num33.className = 'absolute text-7xl font-black text-amber-400 numero-33-flotante pointer-events-none drop-shadow-[0_4px_10px_rgba(234,179,8,0.5)] z-40';
+            num33.style.left = '160px'; 
+            num33.style.top = '160px';
+            num33.textContent = '33';
+            
+            contenedorEfectos.appendChild(num33);
+            setTimeout(() => num33.remove(), 800);
+        }
+
+        // FORMATEAR MARCADOR
+        function formatearPuntuacion(puntos) {
+            return String(Math.floor(puntos)).padStart(5, '0');
+        }
+
+        // CONTROLAR EL CAMBIO DE COLOR DEL FONDO (Tono Claro a Oscuro progresivamente)
+        function actualizarTonoAmbiente(puntos) {
+            // Evaluamos la progresión en base a un máximo de 1000 puntos para llegar a la noche cerrada
+            const progreso = Math.min(puntos / 1000, 1.0);
+            
+            if (progreso < 0.25) {
+                // Tono Claro (Día)
+                viewportJuego.style.background = "linear-gradient(to bottom, #7dd3fc, #e0f2fe)";
+                marcadorPuntos.className = "text-4xl font-extrabold text-slate-800 transition-colors";
+            } else if (progreso < 0.55) {
+                // Tono Intermedio (Atardecer)
+                viewportJuego.style.background = "linear-gradient(to bottom, #38bdf8, #f0f9ff)";
+                marcadorPuntos.className = "text-4xl font-extrabold text-slate-900 transition-colors";
+            } else if (progreso < 0.8) {
+                // Tono Oscureciendo (Crepúsculo)
+                viewportJuego.style.background = "linear-gradient(to bottom, #1e40af, #60a5fa)";
+                marcadorPuntos.className = "text-4xl font-extrabold text-slate-100 transition-colors";
+            } else {
+                // Tono Oscuro Completo (Noche)
+                viewportJuego.style.background = "linear-gradient(to bottom, #0f172a, #1e1b4b)";
+                marcadorPuntos.className = "text-4xl font-extrabold text-white transition-colors";
+            }
+        }
+
+        // GENERAR UN COCHE ENEMIGO
+        function crearCocheEnemigo() {
+            const diseño = diseñosEnemigos[Math.floor(Math.random() * diseñosEnemigos.length)];
+            const enemigo = document.createElement('div');
+            enemigo.className = 'absolute bottom-[36px] w-20 h-10';
+            enemigo.style.left = '100%';
+            
+            enemigo.innerHTML = `
+                <div class="relative w-full h-full transform scale-x-[-1]">
+                    <div class="absolute top-1 left-5 w-10 h-5 ${diseño.detalle} rounded-t-lg transform skew-x-12"></div>
+                    <div class="absolute bottom-2 left-0 w-[78px] h-[20px] ${diseño.color} rounded-md shadow-md"></div>
+                    <div class="absolute bottom-0 left-3 w-5 h-5 bg-slate-950 rounded-full border-2 border-slate-700"></div>
+                    <div class="absolute bottom-0 right-4 w-5 h-5 bg-slate-950 rounded-full border-2 border-slate-700"></div>
+                </div>
+            `;
+            
+            contenedorObstaculos.appendChild(enemigo);
+            listaObstaculos.push({
+                dom: enemigo,
+                x: viewportJuego.clientWidth,
+                ancho: 74,
+                alto: 34
+            });
+        }
+
+        // COMIENZO EFECTIVO DE LA PARTIDA
+        function comenzarPartida() {
+            enJuego = true;
+            puntuacion = 0;
+            multiplicadorVelocidad = 1.0;
+            velocidadActual = velocidadBase;
+            ultimoHitoCien = 0;
+            posicionY = 0;
+            velocidadY = 0;
+            saltando = false;
+            
+            listaObstaculos = [];
+            contenedorObstaculos.innerHTML = '';
+            contenedorEfectos.innerHTML = '';
+            
+            marcadorPuntos.textContent = formatearPuntuacion(0);
+            indicadorVelocidad.textContent = "1.0x";
+            
+            fuegoEscape.classList.add('hidden');
+            jugador.style.transform = 'translateY(0px)';
+            
+            actualizarTonoAmbiente(0);
+            pantallaOverlay.classList.add('opacity-0', 'pointer-events-none');
+            
+            temporizadorSpawn = 0;
+            intervaloSpawnSiguiente = 90;
+
+            if (animationId) cancelAnimationFrame(animationId);
+            animationId = requestAnimationFrame(buclePrincipal);
+        }
+
+        // BUCLE PRINCIPAL DE ANIMACIÓN Y FÍSICAS (60 FPS aproximados)
+        function buclePrincipal() {
+            if (!enJuego) return;
+
+            // Avanzar puntuación
+            puntuacion += 0.15;
+            marcadorPuntos.textContent = formatearPuntuacion(puntuacion);
+
+            // Comprobar hitos de múltiplos de 100 puntos
+            let hitoCienActual = Math.floor(puntuacion / 100);
+            if (hitoCienActual > ultimoHitoCien) {
+                ultimoHitoCien = hitoCienActual;
+                
+                // Aumentar progresivamente la dificultad acelerando la velocidad
+                multiplicadorVelocidad += 0.15;
+                velocidadActual = velocidadBase * multiplicadorVelocidad;
+                indicadorVelocidad.textContent = `${multiplicadorVelocidad.toFixed(1)}x`;
+                
+                // Efecto visual en el marcador
+                marcadorPuntos.classList.add('marcador-celebracion');
+                setTimeout(() => marcadorPuntos.classList.remove('marcador-celebracion'), 1000);
+            }
+
+            // Cambiar dinámicamente el tono del fondo según avance de puntuación
+            actualizarTonoAmbiente(puntuacion);
+
+            // Físicas del salto del jugador
+            if (saltando) {
+                posicionY += velocidadY;
+                velocidadY -= gravedad;
+
+                if (posicionY <= 0) {
+                    posicionY = 0;
+                    velocidadY = 0;
+                    saltando = false;
+                    fuegoEscape.classList.add('hidden'); // Apagamos el fuego al tocar asfalto
+                }
+            }
+            jugador.style.transform = `translateY(-${posicionY}px)`;
+
+            // Generación controlada de nuevos obstáculos (coches enemigos)
+            temporizadorSpawn++;
+            if (temporizadorSpawn >= intervaloSpawnSiguiente) {
+                temporizadorSpawn = 0;
+                // Calculamos un rango aleatorio adaptado a la velocidad actual para que sea esquivable
+                intervaloSpawnSiguiente = Math.max(50, Math.floor(Math.random() * 60) + 85 - (multiplicadorVelocidad * 10));
+                crearCocheEnemigo();
+            }
+
+            // Mover obstáculos y comprobar colisiones
+            for (let i = listaObstaculos.length - 1; i >= 0; i--) {
+                const cocheObs = listaObstaculos[i];
+                cocheObs.x -= velocidadActual;
+                cocheObs.dom.style.left = `${cocheObs.x}px`;
+
+                // Definición de las hitboxes de colisión
+                const coordJugadorDerecha = 115;
+                const coordJugadorIzquierda = 48;
+                const coordJugadorTecho = posicionY + 34;
+                const coordJugadorSuelo = posicionY;
+
+                const coordObsIzquierda = cocheObs.x;
+                const coordObsDerecha = cocheObs.x + cocheObs.ancho - 10; // Reducción de tolerancia de colisión frontal
+                const coordObsTecho = cocheObs.alto;
+
+                // Comprobar colisión en eje X y eje Y
+                if (coordObsIzquierda < coordJugadorDerecha && coordObsDerecha > coordJugadorIzquierda) {
+                    if (coordJugadorSuelo < coordObsTecho) {
+                        finalizarPartida();
+                        return;
+                    }
+                }
+
+                // Eliminar el obstáculo si sale de pantalla por la izquierda
+                if (cocheObs.x < -100) {
+                    cocheObs.dom.remove();
+                    listaObstaculos.splice(i, 1);
+                }
+            }
+
+            animationId = requestAnimationFrame(buclePrincipal);
+        }
+
+        // CONTROL DE FIN DE PARTIDA (GAME OVER)
+        function finalizarPartida() {
+            enJuego = false;
+            if (animationId) cancelAnimationFrame(animationId);
+            
+            fuegoEscape.classList.add('hidden');
+
+            if (puntuacion > record) {
+                record = Math.floor(puntuacion);
+            }
+
+            // Configurar textos de la pantalla de Game Over
+            document.getElementById('titulo-overlay').innerHTML = '¡COLISIÓN!';
+            document.getElementById('desc-overlay').textContent = 'Has chocado contra otro coche en la pista. ¡Ajusta los neumáticos y vuelve a intentarlo!';
+            document.getElementById('puntos-finales').textContent = Math.floor(puntuacion);
+            document.getElementById('record-maximo').textContent = Math.floor(record);
+            
+            document.getElementById('caja-record').classList.remove('hidden');
+            botonAccion.textContent = 'REINTENTAR';
+            pantallaOverlay.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        // Inicializamos los eventos al cargar el script
+        iniciarControles();
+    </script>
+</body>
+</html>
